@@ -1,0 +1,47 @@
+# Copyright (c) 2026, Salesforce, Inc.
+# SPDX-License-Identifier: Apache-2
+# Call-center staffing, Chronos-2 (lr 1.0e-6; shared budget: 3000 steps, warmup 100, constant-then-cosine, eval every 150).
+task: callcenter
+data:
+  root: data/callcenter
+  context_length: 4000
+  horizon: 96
+  train_batch_size: 1
+  eval_batch_size: 8
+  seed: 42
+decision:
+  interval_minutes: 15
+  target_service_level: 0.8
+  understaff_weight: 1.0
+  overstaff_weight: 1.0
+  breach_penalty: 2.0
+  shortfall_weight: 2.0
+  default_aht_minutes: 3.66
+model:
+  family: chronos2
+  pretrained: amazon/chronos-2
+  context_length: 4000
+  series_per_group: 1
+  clip_to_training_max: 2.0        # forecasts clipped to [0, 2 x largest training call count]
+darl:
+  group_size: 16
+  kernel: {temperature: 1.0, min_relative_width: 0.001, min_absolute_width: 0.01}
+  sampler: qge                     # qge (kernel above) | pl (the model's own quantile distribution)
+  pl: {min_relative_width: 0.001, min_absolute_width: 0.01}   # options of the pl sampler
+  advantage_normalization: none    # none (leave-one-out) | std (divided by the group standard deviation)
+  micro_batch_prompts: 1
+optimizer:
+  lr: 1.0e-6
+  betas: [0.9, 0.98]
+  eps: 1.0e-6
+  weight_decay: 0.1
+  max_grad_norm: 1.0
+  lr_scheduler: constant_then_cosine   # constant, cosine to min_lr_ratio over the final third
+  min_lr_ratio: 0.0
+  warmup_steps: 100
+training:
+  max_steps: 3000
+  eval_interval: 150
+  log_interval: 10
+  precision: fp32
+  seed: 42

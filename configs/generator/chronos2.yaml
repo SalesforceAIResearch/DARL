@@ -1,0 +1,46 @@
+# Copyright (c) 2026, Salesforce, Inc.
+# SPDX-License-Identifier: Apache-2
+# Generator commitment (GIFT-Eval Electricity), Chronos-2 (lr 1.0e-6; shared budget: 3000 steps, warmup 100, constant-then-cosine, eval every 150).
+task: generator
+data:
+  root: data/generator             # output of scripts/prepare_generator.py
+  horizon: 48
+  train_batch_size: 2              # windows per step (customer-balanced sampling)
+  eval_batch_size: 32
+  validation_windows_per_customer: 8
+  seed: 42
+decision:
+  grid_price: 1.0
+  generation_price: 0.6
+  running_cost: 0.24
+  startup_cost: 0.4
+  minimum_run_hours: 4
+  buy_price_ratio: 4.0
+  sell_price_ratio: 0.5
+model:
+  family: chronos2
+  pretrained: amazon/chronos-2
+  context_length: 4000
+  series_per_group: 1
+darl:
+  group_size: 16
+  kernel: {temperature: 1.0, min_relative_width: 0.001, min_absolute_width: 0.01}
+  sampler: qge                     # qge (kernel above) | pl (the model's own quantile distribution)
+  pl: {min_relative_width: 0.001, min_absolute_width: 0.01}   # options of the pl sampler
+  advantage_normalization: none    # none (leave-one-out) | std (divided by the group standard deviation)
+  micro_batch_prompts: 1
+optimizer:
+  lr: 1.0e-6
+  betas: [0.9, 0.98]
+  eps: 1.0e-6
+  weight_decay: 0.1
+  max_grad_norm: 1.0
+  lr_scheduler: constant_then_cosine   # constant, cosine to min_lr_ratio over the final third
+  min_lr_ratio: 0.0
+  warmup_steps: 100
+training:
+  max_steps: 3000
+  eval_interval: 150
+  log_interval: 10
+  precision: fp32
+  seed: 42
