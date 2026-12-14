@@ -9,7 +9,13 @@ Each path is passed through the decision layer and charged on the realized
 future. The forecaster is then updated with GRPO, one
 gradient step per rollout and no KL term.
 
-Useful links: 📄 [Paper](https://arxiv.org/abs/2612.03928), 🤗 [Checkpoints](TODO-HF-CHECKPOINTS-URL).
+📄 [Paper](https://arxiv.org/abs/2612.03928)
+
+![DARL teaser: three CPU-usage forecasts with the same MASE lead to different hourly capacity rentals and realized decision costs.](assets/teaser.png)
+
+**Equal forecast accuracy can yield different decision costs.** Three forecasts
+with the same MASE select different hourly capacity rentals, resulting in different
+rent and congestion costs. DARL trains forecasters directly on downstream decision cost.
 
 ## Layout
 
@@ -30,7 +36,7 @@ darl/
     generator.py     generator commitment with advance procurement (GIFT-Eval Electricity)
 configs/<task>/<backbone>.yaml   settings of the reported runs
 scripts/             dataset preparation
-repro/               scripts that reproduce the paper's tables and figures from the released checkpoints
+repro/               scripts for evaluating trained checkpoints and reproducing tables and figures
 tests/               unit tests (no data or GPU needed)
 ```
 
@@ -167,17 +173,14 @@ those units.
 
 ## Reproducing the paper
 
-The scripts in `repro/` score the released checkpoints and print the paper's
-numbers. Each one evaluates the deployed q50 path on the test split;
+The scripts in `repro/` score locally trained checkpoints using the paper's
+evaluation protocol. Each one evaluates the deployed q50 path on the test split;
 Moirai 2.0 feeds its q50 back as context when the horizon exceeds one 64-step
 block.
 
-**1. Checkpoints.** Download the released Moirai 2.0 checkpoints from
-[Hugging Face](TODO-HF-CHECKPOINTS-URL) into one folder:
-
-```bash
-hf download TODO-HF-REPO-ID --local-dir checkpoints
-```
+**1. Train checkpoints.** DARL checkpoints are not provided. Train the models
+with `configs/<task>/<backbone>.yaml` (see [Training](#training)), then arrange
+the selected checkpoints in one folder:
 
 ```
 checkpoints/
@@ -188,14 +191,9 @@ checkpoints/
   kappa/<task>/<backbone>/kappa*/              kappa ablation
 ```
 
-`<backbone>` is `moirai2`; each checkpoint folder holds `config.json` and the
-weights.
-
-Only the Moirai 2.0 checkpoints are released, so the scripts score `moirai2` by
-default. To reproduce the Chronos-2 rows, train them yourself with
-`configs/<task>/chronos2.yaml` (see [Training](#training)), copy the selected
-checkpoints into the same layout under `chronos2/`, and pass
-`--backbones moirai2 chronos2`.
+`<backbone>` is `moirai2` or `chronos2`; each checkpoint folder holds
+`config.json` and the weights. The scripts score `moirai2` by default; pass
+`--backbones moirai2 chronos2` to evaluate both backbones.
 
 **2. Data.** Prepare `data/callcenter`, `data/cloud` and `data/generator` as
 described under [Data](#data).
@@ -231,11 +229,6 @@ the trade-off figure, and `per_window.parquet`.
 
 The code in this repository is released under the [Apache License 2.0](LICENSE.txt).
 
-The released DARL checkpoints are fine-tuned from
-[Moirai 2.0](https://huggingface.co/Salesforce/moirai-2.0-R-small) and, like it, are
-released under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) for
-non-commercial research use.
-
 Third-party components keep their own licenses:
 
 - `uni2ts` (Moirai 2.0 code) and `chronos-forecasting` (Chronos-2 code): Apache-2.0.
@@ -263,7 +256,7 @@ If you find DARL useful, please cite our paper:
 }
 ```
 
-The released checkpoints are built on Moirai 2.0; please also cite:
+When using the Moirai 2.0 backbone, please also cite:
 
 ```bibtex
 @article{liu2025moirai2,
